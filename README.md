@@ -1,45 +1,95 @@
 # Industrial Control Systems (ICS) Threat Detection Lab
 
 ## Overview
-Built a simulated Industrial Control Systems environment using OpenPLC and Modbus TCP to establish a baseline of normal PLC communications and investigate suspicious industrial network activity.
 
-## Architecture
-- **PLC Simulation:** OpenPLC
-- **Industrial Protocol:** Modbus TCP
-- **Network Monitoring:** Suricata 7.0.3
-- **Packet Analysis:** Wireshark
-- **Attack Simulation:** Kali Linux
-- **Target Environment:** Ubuntu Server 24.04
+This project demonstrates network threat detection and monitoring in a simulated Industrial Control Systems (ICS) environment. The lab uses OpenPLC to simulate industrial processes, Modbus TCP to generate PLC communications, Wireshark to analyze network traffic, and Suricata to detect suspicious industrial protocol activity.
+
+The objective was to establish a baseline of normal PLC communications, develop custom Suricata detection signatures, and validate detection capabilities through controlled Modbus TCP activity.
+
+## Lab Architecture
+
+| Component | Technology |
+|---|---|
+| Host Operating System | Windows 11 |
+| Virtualization | VMware Workstation Pro 17.5.2 |
+| PLC Simulation | OpenPLC |
+| Industrial Protocol | Modbus TCP |
+| Network Monitoring | Suricata 7.0.3 |
+| Packet Analysis | Wireshark |
+| Attack Simulation | Kali Linux |
+| Sensor Environment | Ubuntu Server 24.04 |
+
+### Simulated Industrial Environment
+
+The OpenPLC environment was configured with four Modbus holding registers representing:
+
+- Tank Level
+- Temperature
+- Pump Control
+- Process Setpoint
+
+This provided a simulated industrial process for generating and monitoring Modbus TCP communications.
 
 ## Detection Engineering
 
-Developed a custom Suricata signature to identify Modbus TCP Write Single Register (Function Code 06) operations.
+A custom Suricata signature was developed to identify Modbus TCP Write Single Register operations (Function Code 06).
 
-| SID | Detection | Validation |
+| Signature ID | Detection | Validation |
 |---|---|---|
-| 9000001 | Modbus FC06 Write Single Register | Successfully validated |
+| 9000001 | Modbus TCP Write Single Register (FC06) | Successfully validated |
 
-## Validation Evidence
+### Custom Detection Rule
 
-Generated a controlled Modbus TCP write request from Kali Linux to the simulated OpenPLC environment.
+```text
+alert tcp any any -> any 502 (msg:"ICS ALERT - Modbus Write Single Register FC06"; flow:established,to_server; content:"|06|"; offset:7; depth:1; sid:9000001; rev:1;)
+```
 
-Suricata successfully generated matching alerts:
+## Detection Validation Evidence
 
-- Source: `192.168.222.132`
-- Destination: `192.168.222.134:502`
-- Detection: `ICS ALERT - Modbus Write Single Register FC06`
-- Observed matching alerts: 2
+### 1. Modbus TCP Write Execution
 
-Alert evidence is preserved in `evidence/fast.log`.
+A controlled Modbus TCP Function Code 06 write request was generated from Kali Linux against the simulated OpenPLC environment.
+
+![Modbus Write Execution](evidence/AttackScript.png)
+
+### 2. Suricata Detection Alert
+
+Suricata successfully generated matching alerts for custom signature SID 9000001, identifying Modbus TCP Write Single Register activity.
+
+Two matching alerts were observed in the Suricata `fast.log` output.
+
+![Suricata Detection](evidence/DetectionValidation.png)
+
+### 3. Wireshark Modbus Traffic Analysis
+
+Wireshark was used to inspect captured Modbus TCP communications. The capture includes Function Code 03 Read Holding Registers traffic between the Kali Linux system and the simulated PLC environment.
+
+![Wireshark Modbus Analysis](evidence/Wiresharkpcap.png)
 
 ## MITRE ATT&CK for ICS
 
-The FC06 write operation is relevant to the MITRE ATT&CK for ICS technique **Unauthorized Command Message (T0855)** when the command is unauthorized. Detection of the write operation alone does not establish malicious intent.
+The observed Modbus write activity is relevant to:
 
-## Limitations
+- **T0855 – Unauthorized Command Message**
 
-This lab uses a simulated PLC environment. The validated signature identifies FC06 Modbus write activity; additional protocol behaviors and detection scenarios require separate validation.
+This technique is relevant when an industrial command is issued without authorization. A Modbus write operation alone does not establish malicious intent; authorization and operational context must also be considered.
+
+## Project Results
+
+- Established a simulated ICS environment using OpenPLC and Modbus TCP.
+- Configured four Modbus holding registers to represent industrial process variables.
+- Captured and analyzed industrial protocol traffic using Wireshark.
+- Developed a custom Suricata signature for Modbus TCP Function Code 06.
+- Successfully validated the signature using controlled Modbus write activity.
+- Confirmed matching detection alerts in Suricata logs.
+
+## Limitations and Future Improvements
+
+- The environment uses a simulated PLC rather than physical industrial hardware.
+- The current validated custom detection focuses on Modbus TCP Function Code 06.
+- Additional Modbus behaviors and detection scenarios require separate testing and validation.
+- Future improvements include expanding protocol coverage, developing additional Suricata signatures, and mapping validated detections to MITRE ATT&CK for ICS.
 
 ## Disclaimer
 
-All activity was conducted in an isolated, controlled virtual lab for defensive cybersecurity research.
+This project was conducted in an isolated, controlled virtual lab environment for educational and defensive cybersecurity research. All network activity was generated against simulated infrastructure.
